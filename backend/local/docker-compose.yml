@@ -1,0 +1,36 @@
+services:
+  couchdb:
+    image: couchdb:3
+    container_name: hubacademico-couchdb
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER:?Defina COUCHDB_USER no arquivo .env}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?Defina COUCHDB_PASSWORD no arquivo .env}
+    ports:
+      - "${COUCHDB_BIND:-127.0.0.1}:5984:5984"
+    volumes:
+      - couchdb_data:/opt/couchdb/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5984/_up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  nodered:
+    image: nodered/node-red:latest
+    container_name: hubacademico-nodered-local
+    restart: unless-stopped
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      NODE_RED_CREDENTIAL_SECRET: ${NODE_RED_CREDENTIAL_SECRET:?Defina NODE_RED_CREDENTIAL_SECRET no arquivo .env}
+    ports:
+      - "${NODERED_BIND:-127.0.0.1}:1880:1880"
+    volumes:
+      - nodered_data:/data
+
+volumes:
+  couchdb_data:
+  nodered_data:
