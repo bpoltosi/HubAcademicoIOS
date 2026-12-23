@@ -17,5 +17,14 @@ build/
 # Python (ferramentas/)
 __pycache__/
 
+# Segredos e estado local de Node-RED / Docker
+.env
+.env.*
+!.env.example
+flows_cred.json
+node_modules/
+backend/local/data/
+backend/local/volumes/
+
 # Fontes Rawline (descomente para não versionar os arquivos .ttf)
 # HubAcademico/Recursos/Fontes/
