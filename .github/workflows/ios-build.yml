@@ -1,0 +1,68 @@
+name: iOS — build IPA para instalação de teste
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: Configuração Xcode
+        required: true
+        default: Release
+        type: choice
+        options:
+          - Release
+          - Debug
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Identificar Xcode e scheme
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project HubAcademico.xcodeproj
+
+      - name: Compilar e arquivar sem credenciais Apple
+        env:
+          CONFIGURATION: ${{ inputs.configuration }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project HubAcademico.xcodeproj \
+            -scheme HubAcademico \
+            -configuration "$CONFIGURATION" \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/HubAcademico.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Empacotar IPA não assinado para sideload local
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/HubAcademico.xcarchive/Products/Applications/HubAcademico.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$APP" "$RUNNER_TEMP/ipa/Payload/HubAcademico.app"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/HubAcademico-unsigned.ipa" Payload
+          shasum -a 256 "$GITHUB_WORKSPACE/HubAcademico-unsigned.ipa" > "$GITHUB_WORKSPACE/HubAcademico-unsigned.ipa.sha256"
+          printf 'Commit: %s\nBuild: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" > "$GITHUB_WORKSPACE/BUILD-INFO.txt"
+
+      - name: Publicar artefato para instalação manual
+        uses: actions/upload-artifact@v4
+        with:
+          name: HubAcademico-IPA-${{ github.run_number }}-${{ github.sha }}
+          path: |
+            HubAcademico-unsigned.ipa
+            HubAcademico-unsigned.ipa.sha256
+            BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 7
