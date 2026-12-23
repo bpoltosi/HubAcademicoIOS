@@ -30,6 +30,7 @@ services:
       - "${NODERED_BIND:-127.0.0.1}:1880:1880"
     volumes:
       - nodered_data:/data
+      - ./settings.js:/data/settings.js:ro
 
 volumes:
   couchdb_data:
